@@ -99,23 +99,26 @@ def run_crawl_job(date_label: str) -> None:
     logger.info("=== [웹 대시보드 자동/수동 크롤링 시작] 회차 라벨: %s ===", date_label)
     try:
         py_bin = str(PYTHON_EXE if PYTHON_EXE.exists() else sys.executable)
-        cmd1 = [py_bin, "-X", "utf8", str(PIPELINE_SCRIPT), "--date", date_label, "--skip-gdrive"]
-        res1 = subprocess.run(cmd1, cwd=str(BASE_DIR), capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if res1.returncode != 0:
-            raise RuntimeError(f"hanwoo_pipeline.py 오류 (code {res1.returncode}): {res1.stderr[-500:]}")
+        pipeline_log_path = BASE_DIR / "deploy" / "logs" / "pipeline_run.log"
+        pipeline_log_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(pipeline_log_path, "a", encoding="utf-8") as plog:
+            cmd1 = [py_bin, "-X", "utf8", str(PIPELINE_SCRIPT), "--date", date_label, "--skip-gdrive"]
+            res1 = subprocess.run(cmd1, cwd=str(BASE_DIR), stdout=plog, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+            if res1.returncode != 0:
+                raise RuntimeError(f"hanwoo_pipeline.py 오류 (code {res1.returncode})")
 
-        cmd2 = [py_bin, "-X", "utf8", str(BUILDER_SCRIPT), "--fast"]
-        subprocess.run(cmd2, cwd=str(BASE_DIR), capture_output=True, text=True, encoding="utf-8", errors="replace")
+            cmd2 = [py_bin, "-X", "utf8", str(BUILDER_SCRIPT), "--fast"]
+            subprocess.run(cmd2, cwd=str(BASE_DIR), stdout=plog, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
 
-        # 구글 드라이브 폴더(1up8hQdRmuvEFaVjWWtDEjbaVbgCciFSe) 자동 배포/동기화
-        cmd3 = [py_bin, "-X", "utf8", str(PIPELINE_SCRIPT), "--date", date_label, "--sync-only"]
-        subprocess.run(cmd3, cwd=str(BASE_DIR), capture_output=True, text=True, encoding="utf-8", errors="replace")
+            # 구글 드라이브 폴더(1up8hQdRmuvEFaVjWWtDEjbaVbgCciFSe) 자동 배포/동기화
+            cmd3 = [py_bin, "-X", "utf8", str(PIPELINE_SCRIPT), "--date", date_label, "--sync-only"]
+            subprocess.run(cmd3, cwd=str(BASE_DIR), stdout=plog, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
 
-        # GitHub Pages 정적 사이트 빌드 및 원격 저장소(origin main) 자동 푸시
-        gh_builder = BASE_DIR / "build_gh_pages.py"
-        if gh_builder.exists():
-            cmd4 = [py_bin, "-X", "utf8", str(gh_builder), "--push"]
-            subprocess.run(cmd4, cwd=str(BASE_DIR), capture_output=True, text=True, encoding="utf-8", errors="replace")
+            # GitHub Pages 정적 사이트 빌드 및 원격 저장소(origin main) 자동 푸시
+            gh_builder = BASE_DIR / "build_gh_pages.py"
+            if gh_builder.exists():
+                cmd4 = [py_bin, "-X", "utf8", str(gh_builder), "--push"]
+                subprocess.run(cmd4, cwd=str(BASE_DIR), stdout=plog, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
 
         try:
             import shutil
@@ -347,12 +350,22 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         self.send_error(404, "Not Found")
 
 
+class ExclusiveThreadingHTTPServer(ThreadingHTTPServer):
+    # Windows에서 SO_REUSEADDR로 인해 여러 프로세스가 8080 포트에 중복 바인딩되는 현상을 원천 차단
+    allow_reuse_address = False
+
+
 def main() -> None:
     port = 8080
+    try:
+        server = ExclusiveThreadingHTTPServer(("0.0.0.0", port), DashboardRequestHandler)
+    except OSError as exc:
+        logger.info("포트 %d에 이미 한우 웹 대시보드 서버가 실행 중이므로 중복 프로세스를 종료합니다: %s", port, exc)
+        return
+
     sched_thread = threading.Thread(target=weekday_scheduler_loop, daemon=True)
     sched_thread.start()
 
-    server = ThreadingHTTPServer(("0.0.0.0", port), DashboardRequestHandler)
     logger.info("==================================================================")
     logger.info(" [근본한우 MD] 실시간 웹 대시보드 서버 오픈: http://localhost:%d", port)
     logger.info(" - 자동 스케줄: 매주 월~금 오전 09:30 / 오후 16:30 (토·일 제외)")

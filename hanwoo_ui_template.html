@@ -36,7 +36,7 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; width: 100%; max-width: 100vw; min-height: 100dvh;
-      overflow-x: hidden; font-family: 'Pretendard', 'Malgun Gothic', sans-serif;
+      overflow-x: clip; font-family: 'Pretendard', 'Malgun Gothic', sans-serif;
       background-color: #F1F5F9; color: #0F172A; -webkit-font-smoothing: antialiased;
     }
     .num-tab { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
@@ -83,12 +83,29 @@
     }
 
     /* =========================================================================
+       [요청사항 반영] 상단 필터 + 부위 탭 영역 스크롤 시 상단 고정(Sticky) & 플랫폼 비교 탭 스타일
+       ========================================================================= */
+    #quickPartChipSection.sticky-filter-panel {
+      position: sticky;
+      top: var(--topbar-h, 46px);
+      z-index: 35;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      box-shadow: 0 4px 10px -6px rgba(15, 23, 42, 0.25);
+    }
+    #quickPartChipSection.sticky-filter-panel.is-collapsed .filter-collapsible { display: none !important; }
+    .pcmp-chip { transition: all 0.15s ease; }
+    .pcmp-chip.on { color: #FFFFFF; border-color: transparent; box-shadow: 0 1px 3px rgba(15,23,42,0.25); }
+    .pcmp-chip.off { background-color: #FFFFFF; color: #64748B; border-color: #CBD5E1; text-decoration: line-through; opacity: 0.75; }
+
+    /* =========================================================================
        [요청사항 반영] 행열의 시트에서 모든 행/열 스크롤 이동시 완벽 Sticky 고정
        - 상단 헤더(thead th) 상하 스크롤 시 고정 (top: 0, z-index: 30)
        - 좌측 기준 행 컬럼(th:first-child, td:first-child 및 근본한우 메인컬럼) 좌우 스크롤 시 고정
        ========================================================================= */
     .sticky-table-wrap {
-      max-height: 70vh;
+      isolation: isolate;
+      max-height: max(360px, calc(100vh - var(--topbar-h, 46px) - var(--filter-h, 0px) - 24px));
       overflow: auto;
       border-radius: 0.75rem;
       border: 1px solid #CBD5E1;
@@ -346,10 +363,10 @@
     </aside>
 
     <!-- ===================== 우측 메인 콘텐츠 영역 ===================== -->
-    <main class="main-content-area flex-1 lg:pl-72 w-full max-w-full overflow-x-hidden">
+    <main class="main-content-area flex-1 lg:pl-72 w-full max-w-full" style="overflow-x: clip;">
 
       <!-- 1) 상단 상태 컨트롤 바 -->
-      <div class="bg-white border-b border-slate-200 px-4 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-30 shadow-xs">
+      <div id="topStatusBar" class="bg-white border-b border-slate-200 px-4 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-30 shadow-xs">
         <div class="flex items-center gap-2 flex-wrap">
           <button type="button" id="btnToggleSidebar" onclick="toggleSidebarCollapse()" title="좌측 사이드바 접기/펼치기"
             class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-300 transition no-print">
@@ -393,8 +410,8 @@
       </div>
 
       <!-- 2) [한우 필수 5대 필터 + 상단 전체 노출형 부위 탭 바 (가로스크롤 없이 한눈에 전체 탭 노출 & 최대 5개 중복 선택 지원)] -->
-      <div id="quickPartChipSection" class="bg-slate-50/95 border-b border-slate-200 px-4 lg:px-8 py-2 space-y-1.5">
-        <div class="flex flex-wrap items-center gap-1.5">
+      <div id="quickPartChipSection" class="sticky-filter-panel bg-slate-50/95 border-b border-slate-200 px-4 lg:px-8 py-2 space-y-1.5">
+        <div class="filter-collapsible flex flex-wrap items-center gap-1.5">
           <button type="button" id="btnQuickReset" onclick="resetQuickAndAllFilters()"
             class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow-2xs transition cursor-pointer">
             <span>🔄 전체 초기화</span>
@@ -482,10 +499,14 @@
           </div>
         </div>
 
-        <!-- [요청사항 반영] 상단 부위 탭이 가로 스크롤 없이 한눈에 모두 보이도록 flex-wrap 구성 + 중복 선택(최대 5개) 안내 -->
-        <div class="flex flex-wrap items-center gap-1 pt-0.5" id="quickPartChipSection">
+        <!-- [요청사항 반영] 상단 부위 탭: 스크롤을 내려도 화면 상단에 고정되어 따라오며(Sticky), 가로 스크롤 없이 한눈에 노출 -->
+        <div class="flex flex-wrap items-center gap-1 pt-0.5" id="quickPartChipRow">
+          <button type="button" id="btnToggleFilterPanel" onclick="toggleStickyFilterPanel()" title="상단 필터 접기/펼치기 (부위 탭은 항상 고정 표시)"
+            class="no-print shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-extrabold mr-1">
+            <span id="filterPanelToggleIcon">▲</span><span id="filterPanelToggleText">필터 접기</span>
+          </button>
           <span class="text-[11px] font-extrabold text-slate-600 mr-1 flex items-center gap-1">
-            <span>🎯 부위 탭 (클릭 시 상단 4개 카테고리·차트 즉시 반응 / 초성 검색 연동 / 전상품 탭 최대 5개 중복선택):</span>
+            <span>📌 부위 탭(상단 고정):</span>
           </span>
           <div id="quickPartChipBar" class="flex flex-wrap items-center gap-1"></div>
         </div>
@@ -968,6 +989,7 @@
                   class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800">
                   <option value="ALL">포지셔닝 전체 보기 (100%)</option>
                   <option value="GB_ONLY">👑 근본한우 입점 품목/조건만</option>
+                  <option value="BOTH">⚖️ 선택 플랫폼 2곳 이상 동시 취급 조건만</option>
                   <option value="danger">🚨 근본한우 단가열위(가격역전)만</option>
                   <option value="safe">✅ 근본한우 가격우위 품목만</option>
                   <option value="lowstock">⚠️ 품절/재고주의(냉장&lt;5·냉동&lt;10) 포함만</option>
@@ -976,10 +998,13 @@
               </div>
             </div>
 
+            <!-- [요청사항 반영] 플랫폼별 비교 탭 (비교하고 싶은 플랫폼끼리만 선택 비교 + 기준 플랫폼 지정) -->
+            <div class="platform-compare-bar mt-3" data-pcmp-scope="view2"></div>
+
             <!-- PC 비교 매트릭스 테이블 (상단 헤더 & 좌측 첫 컬럼 Sticky 고정) -->
             <div class="desktop-table-only sticky-table-wrap mt-4">
               <table class="w-full text-left sticky-table">
-                <thead>
+                <thead id="matrixDesktopHead">
                   <tr class="bg-navy-900 text-white text-[11px] uppercase tracking-wider">
                     <th class="py-3 px-3 rounded-tl-lg">축종 / 등급 / 보관 / 부위 (고정)</th>
                     <th class="py-3 px-3 gb-main-th text-amber-200 border-x border-red-700">👑 [메인] 미트박스 - 근본한우<br/><span class="text-[10px] font-normal text-red-100">(최저가🔗 / 최고가🔗 / 생산일 / 재고)</span></th>
@@ -1042,6 +1067,11 @@
             </div>
           </div>
 
+          <!-- [요청사항 반영] 3번 메뉴 플랫폼별 비교 탭 (선택 플랫폼끼리만 생산일자 구간·최저/최고가 비교 + 기준 플랫폼 지정) -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 lg:p-4">
+            <div class="platform-compare-bar" data-pcmp-scope="view3"></div>
+          </div>
+
           <!-- 생산일자 신선도 구간별 요약 카드 4열 (부위 탭 & 냉장/냉동 필터 적용 시 실시간 반응!) -->
           <div id="prodBucketSummaryCards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
 
@@ -1089,19 +1119,20 @@
                   class="rounded-lg border border-red-300 bg-red-50/50 px-3 py-1.5 text-xs font-extrabold text-red-900">
                   <option value="ALL">전체 품목×등급 보기 (👑근본한우 입점 우선정렬)</option>
                   <option value="GB_ONLY">👑 근본한우 입점 조건만 집중 대조</option>
+                  <option value="BOTH">⚖️ 선택 플랫폼 2곳 이상 동시 취급 조건만</option>
                 </select>
               </div>
             </div>
 
             <div class="desktop-table-only sticky-table-wrap mt-3">
               <table class="w-full text-left sticky-table">
-                <thead>
+                <thead id="prodDateDesktopHead">
                   <tr class="bg-slate-900 text-white text-[11px]">
                     <th class="py-2.5 px-3 rounded-tl-lg">축종 / 등급 / 보관 / 부위 (고정)</th>
-                    <th class="py-2.5 px-3 gb-main-th text-amber-200 border-x border-red-700">👑 [메인 기준] 근본한우<br/><span class="text-[10px] font-normal text-red-100">(최저가🔗 ~ 최고가🔗 / 생산일 / 재고)</span></th>
-                    <th class="py-2.5 px-3 bg-emerald-950 text-emerald-200">🌱 당월 신선육 (14일 이내)<br/><span class="text-[10px] font-normal text-emerald-100">최저가🔗 ~ 최고가🔗 (브랜드/생산일)</span></th>
-                    <th class="py-2.5 px-3 bg-amber-950 text-amber-200">⏳ 숙성/장기보관 (15일+)<br/><span class="text-[10px] font-normal text-amber-100">최저가🔗 ~ 최고가🔗 (브랜드/생산일)</span></th>
-                    <th class="py-2.5 px-3">타플랫폼별 최저가🔗 ~ 최고가🔗 비교<br/><span class="text-[10px] font-normal text-slate-300">(미트박스·금천·프렌즈·탑·본대로 vs 근본한우)</span></th>
+                    <th class="py-2.5 px-3 gb-main-th text-amber-200 border-x border-red-700">👑 [메인 기준] 근본한우</th>
+                    <th class="py-2.5 px-3 bg-emerald-950 text-emerald-200">🌱 당월 신선육 (14일 이내)</th>
+                    <th class="py-2.5 px-3 bg-amber-950 text-amber-200">⏳ 숙성/장기보관 (15일+)</th>
+                    <th class="py-2.5 px-3">타플랫폼별 최저가🔗 ~ 최고가🔗 비교</th>
                     <th class="py-2.5 px-3">시장 전체 최저가 (🔗)</th>
                     <th class="py-2.5 px-3">시장 전체 최고가 (🔗)</th>
                     <th class="py-2.5 px-3 rounded-tr-lg">근본한우 대비 진단 / 바로가기</th>
@@ -1486,6 +1517,16 @@
       view3Keeping: "ALL",       // 3번 생산일자별 최저·최고가 분석 전용 냉장/냉동 구분필터
       partSearchQuery: "",       // 부위·초성 검색 입력어
       multiParts: ["등심", "안심", "채끝"], // 전상품 필터 중복 탭 설정 (최대 5개)
+      cmpPlatforms: (() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem("hanwoo_cmp_platforms_v1") || "null");
+          const valid = Array.isArray(saved) ? saved.filter(p => ["근본한우", "미트박스", "금천미트", "미트프렌즈", "탑미트", "본대로"].includes(p)) : [];
+          return valid.length >= 2 ? valid : ["근본한우", "미트박스", "금천미트", "미트프렌즈", "탑미트", "본대로"];
+        } catch (e) {
+          return ["근본한우", "미트박스", "금천미트", "미트프렌즈", "탑미트", "본대로"];
+        }
+      })(),                                   // 2·3번 메뉴 플랫폼별 비교 탭 (선택 플랫폼끼리 비교)
+      cmpBase: localStorage.getItem("hanwoo_cmp_base_v1") || "근본한우", // 비교 기준 플랫폼
       trackedKeys: new Set(JSON.parse(localStorage.getItem("hanwoo_tracked_keys_v1") || "[]")),
       sidebarCollapsed: false,
       densityCompact: false,
@@ -2008,6 +2049,185 @@
         "🏆"
       );
     }
+
+    // ===================== [요청사항 반영] 2·3번 메뉴 플랫폼별 비교 탭 (선택 플랫폼끼리 비교 + 기준 플랫폼) =====================
+    const PCMP_COLORS = { "근본한우": "#DC2626", "미트박스": "#F97316", "금천미트": "#2563EB", "미트프렌즈": "#059669", "탑미트": "#7C3AED", "본대로": "#0891B2" };
+    const PCMP_LABELS = { "근본한우": "👑 근본한우", "미트박스": "미트박스", "금천미트": "금천미트", "미트프렌즈": "미트프렌즈", "탑미트": "탑미트", "본대로": "본대로" };
+
+    function getCmpPlatforms() {
+      const sel = PLATFORMS.filter(p => STATE.cmpPlatforms.includes(p));
+      return sel.length >= 2 ? sel : PLATFORMS.slice();
+    }
+    function getCmpBase() {
+      const sel = getCmpPlatforms();
+      return sel.includes(STATE.cmpBase) ? STATE.cmpBase : sel[0];
+    }
+    function getCmpOthers() {
+      const base = getCmpBase();
+      return getCmpPlatforms().filter(p => p !== base);
+    }
+    function isAllPlatformsSelected() {
+      return getCmpPlatforms().length === PLATFORMS.length;
+    }
+    function isDefaultCompare() {
+      return isAllPlatformsSelected() && getCmpBase() === "근본한우";
+    }
+
+    // 선택 플랫폼 집합 내 최저가/최고가 상품(URL·브랜드) 및 평균가 산출
+    function computeCmpRange(r, plats) {
+      const out = { min: null, minPlat: "", minUrl: "", minLabel: "", max: null, maxPlat: "", maxUrl: "", maxLabel: "", avg: null, n: 0 };
+      let sumAvg = 0;
+      (plats || []).forEach(p => {
+        const po = r.platforms?.[p];
+        if (!po || !po.avg) return;
+        const mn = po.min || po.avg;
+        const mx = po.max || po.avg;
+        if (out.min === null || mn < out.min) {
+          out.min = mn; out.minPlat = p; out.minUrl = po.url || "";
+          out.minLabel = `[${p}] ${po.b_min && po.b_min !== "-" ? po.b_min : ""}`.trim();
+        }
+        if (out.max === null || mx > out.max) {
+          out.max = mx; out.maxPlat = p; out.maxUrl = po.max_url || po.url || "";
+          out.maxLabel = `[${p}] ${po.b_max && po.b_max !== "-" ? po.b_max : (po.b_min && po.b_min !== "-" ? po.b_min : "")}`.trim();
+        }
+        sumAvg += po.avg;
+        out.n += 1;
+      });
+      out.avg = out.n ? Math.round(sumAvg / out.n) : null;
+      return out;
+    }
+
+    // 기준 플랫폼 대비 선택 타플랫폼 평균 편차(%) (+ : 기준 플랫폼 가격우위)
+    function computeBaseDiffPct(r) {
+      if (isDefaultCompare() && r.diff_pct !== null && r.diff_pct !== undefined) return r.diff_pct;
+      const baseObj = r.platforms?.[getCmpBase()];
+      if (!baseObj || !baseObj.avg) return null;
+      const oth = computeCmpRange(r, getCmpOthers());
+      if (!oth.avg) return null;
+      return Math.round(((oth.avg - baseObj.avg) / baseObj.avg) * 1000) / 10;
+    }
+
+    function savePlatformCompare() {
+      try {
+        localStorage.setItem("hanwoo_cmp_platforms_v1", JSON.stringify(getCmpPlatforms()));
+        localStorage.setItem("hanwoo_cmp_base_v1", getCmpBase());
+      } catch (e) {}
+    }
+
+    function afterPlatformCompareChange(toastMsg) {
+      savePlatformCompare();
+      renderPlatformCompareBars();
+      renderComparisonMatrix();
+      renderView3ProductionDate();
+      if (toastMsg) showToast(toastMsg, "⚖️");
+    }
+
+    function togglePlatformCompare(p) {
+      const sel = getCmpPlatforms();
+      if (sel.includes(p)) {
+        if (sel.length <= 2) {
+          showToast("플랫폼 비교는 최소 2개 이상 선택해야 합니다.", "⚠️");
+          return;
+        }
+        STATE.cmpPlatforms = sel.filter(x => x !== p);
+      } else {
+        STATE.cmpPlatforms = PLATFORMS.filter(x => sel.includes(x) || x === p);
+      }
+      if (!STATE.cmpPlatforms.includes(STATE.cmpBase)) STATE.cmpBase = STATE.cmpPlatforms[0];
+      afterPlatformCompareChange(`비교 플랫폼: ${getCmpPlatforms().join(" · ")} (기준: ${getCmpBase()})`);
+    }
+
+    function setPlatformCompareBase(p) {
+      if (!PLATFORMS.includes(p)) return;
+      if (!STATE.cmpPlatforms.includes(p)) STATE.cmpPlatforms = PLATFORMS.filter(x => STATE.cmpPlatforms.includes(x) || x === p);
+      STATE.cmpBase = p;
+      afterPlatformCompareChange(`기준 플랫폼이 [${p}](으)로 변경되었습니다. 편차는 ${p} 대비로 표시됩니다.`);
+    }
+
+    function setPlatformComparePreset(preset) {
+      if (preset === "ALL") { STATE.cmpPlatforms = PLATFORMS.slice(); STATE.cmpBase = "근본한우"; }
+      else if (preset === "COMP5") { STATE.cmpPlatforms = COMP_PLATFORMS.slice(); STATE.cmpBase = "미트박스"; }
+      else if (preset.startsWith("GB_VS_")) { STATE.cmpPlatforms = ["근본한우", preset.slice(6)]; STATE.cmpBase = "근본한우"; }
+      afterPlatformCompareChange(`비교 프리셋 적용: ${getCmpPlatforms().join(" vs ")}`);
+    }
+
+    function renderPlatformCompareBars() {
+      const sel = getCmpPlatforms();
+      const base = getCmpBase();
+      const others = getCmpOthers();
+      const chipsHtml = PLATFORMS.map(p => {
+        const on = sel.includes(p);
+        const isBase = p === base;
+        return `<button type="button" onclick="togglePlatformCompare('${p}')"
+            class="pcmp-chip ${on ? "on" : "off"} px-2.5 py-1 rounded-lg border text-xs font-extrabold inline-flex items-center gap-1"
+            style="${on ? `background-color:${PCMP_COLORS[p]};` : ""}">
+            ${on ? "✓" : "+"} ${escapeHtml(PCMP_LABELS[p])}${isBase ? ` <span class="ml-0.5 px-1 rounded bg-white/90 text-[10px] font-extrabold" style="color:${PCMP_COLORS[p]}">기준</span>` : ""}
+          </button>`;
+      }).join("");
+      const baseOpts = sel.map(p => `<option value="${p}" ${p === base ? "selected" : ""}>${escapeHtml(PCMP_LABELS[p])}</option>`).join("");
+      const presetBtn = (key, label) =>
+        `<button type="button" onclick="setPlatformComparePreset('${key}')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-900 border border-slate-200 text-[11px] font-bold">${label}</button>`;
+      const html = `
+        <div class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-extrabold text-slate-800 mr-1">⚖️ 플랫폼별 비교 탭 <span class="text-[10px] font-semibold text-slate-500">(클릭으로 선택/해제 · 최소 2개)</span>:</span>
+            ${chipsHtml}
+            <span class="text-slate-300 mx-1">|</span>
+            <label class="text-[11px] font-extrabold text-slate-700">기준 플랫폼:</label>
+            <select onchange="setPlatformCompareBase(this.value)" class="rounded-lg border border-red-300 bg-red-50/50 px-2 py-0.5 text-xs font-extrabold text-red-900">${baseOpts}</select>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-500">빠른 비교:</span>
+            ${presetBtn("ALL", "전체 6사")}
+            ${presetBtn("GB_VS_미트박스", "근본한우 vs 미트박스")}
+            ${presetBtn("GB_VS_금천미트", "근본한우 vs 금천미트")}
+            ${presetBtn("GB_VS_미트프렌즈", "근본한우 vs 미트프렌즈")}
+            ${presetBtn("GB_VS_탑미트", "근본한우 vs 탑미트")}
+            ${presetBtn("GB_VS_본대로", "근본한우 vs 본대로")}
+            ${presetBtn("COMP5", "타사 5곳끼리")}
+            <span class="ml-auto text-[11px] font-extrabold text-indigo-800">현재 비교: <span style="color:${PCMP_COLORS[base]}">${escapeHtml(base)}(기준)</span> vs ${others.map(o => `<span style="color:${PCMP_COLORS[o]}">${escapeHtml(o)}</span>`).join(" · ")}</span>
+          </div>
+        </div>`;
+      document.querySelectorAll(".platform-compare-bar").forEach(el => { el.innerHTML = html; });
+
+      // 기준 플랫폼 전용 필터 옵션 라벨 동기화
+      const mOpt = document.querySelector('#matrixSignalFilter option[value="GB_ONLY"]');
+      if (mOpt) mOpt.textContent = `👑 기준(${base}) 입점 품목/조건만`;
+      const dOpt = document.querySelector('#matrixSignalFilter option[value="danger"]');
+      if (dOpt) dOpt.textContent = `🚨 기준(${base}) 단가열위(가격역전)만`;
+      const sOpt = document.querySelector('#matrixSignalFilter option[value="safe"]');
+      if (sOpt) sOpt.textContent = `✅ 기준(${base}) 가격우위 품목만`;
+      const pOpt = document.querySelector('#prodDateFilterMode option[value="GB_ONLY"]');
+      if (pOpt) pOpt.textContent = `👑 기준(${base}) 입점 조건만 집중 대조`;
+      const pAll = document.querySelector('#prodDateFilterMode option[value="ALL"]');
+      if (pAll) pAll.textContent = `전체 품목×등급 보기 (기준 ${base} 입점 우선정렬)`;
+    }
+
+    // [요청사항 반영] 상단 필터+부위 탭 고정(Sticky) 오프셋 계산 및 필터 접기/펼치기
+    function updateStickyFilterOffset() {
+      const bar = document.getElementById("topStatusBar");
+      const h = bar ? Math.round(bar.getBoundingClientRect().height) : 46;
+      document.documentElement.style.setProperty("--topbar-h", `${h}px`);
+      const panel = document.getElementById("quickPartChipSection");
+      const fh = panel ? Math.round(panel.getBoundingClientRect().height) : 0;
+      document.documentElement.style.setProperty("--filter-h", `${fh}px`);
+    }
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(() => updateStickyFilterOffset());
+      ["topStatusBar", "quickPartChipSection"].forEach(id => { const el = document.getElementById(id); if (el) ro.observe(el); });
+    }
+    function toggleStickyFilterPanel(forceCollapsed) {
+      const panel = document.getElementById("quickPartChipSection");
+      if (!panel) return;
+      const collapsed = typeof forceCollapsed === "boolean" ? forceCollapsed : !panel.classList.contains("is-collapsed");
+      panel.classList.toggle("is-collapsed", collapsed);
+      const ic = document.getElementById("filterPanelToggleIcon");
+      const tx = document.getElementById("filterPanelToggleText");
+      if (ic) ic.textContent = collapsed ? "▼" : "▲";
+      if (tx) tx.textContent = collapsed ? "필터 펼치기" : "필터 접기";
+      try { localStorage.setItem("hanwoo_filter_collapsed_v1", collapsed ? "1" : "0"); } catch (e) {}
+    }
+    window.addEventListener("resize", updateStickyFilterOffset);
 
     // [요청사항 반영] 3번 생산일자별 최저·최고가 분석 전용 냉장/냉동 구분필터 관리
     function syncView3KeepingUI() {
@@ -3709,16 +3929,22 @@
       const isItemMode = mode === "ITEM";
 
       const srcList = isItemMode ? snap.full_items : snap.grade_rows;
+      const cmpSel = getCmpPlatforms();
+      const cmpBase = getCmpBase();
+      const cmpOthers = getCmpOthers();
       const rows = srcList.filter(r => {
         if (!matchesGlobal5Filters(r, isItemMode)) return false;
-        const gbObj = r.platforms?.["근본한우"];
-        const gbAvg = gbObj?.avg;
-        const dp = r.diff_pct;
-        if (sigFlt === "GB_ONLY" && !gbAvg) return false;
-        if (sigFlt === "danger" && !(gbAvg && dp !== undefined && dp < 0)) return false;
-        if (sigFlt === "safe" && !(gbAvg && dp !== undefined && dp >= 0)) return false;
+        const selRange = computeCmpRange(r, cmpSel);
+        if (selRange.n === 0) return false;
+        const baseObj = r.platforms?.[cmpBase];
+        const baseAvg = baseObj?.avg;
+        const dp = computeBaseDiffPct(r);
+        if (sigFlt === "GB_ONLY" && !baseAvg) return false;
+        if (sigFlt === "BOTH" && selRange.n < 2) return false;
+        if (sigFlt === "danger" && !(baseAvg && dp !== null && dp < 0)) return false;
+        if (sigFlt === "safe" && !(baseAvg && dp !== null && dp >= 0)) return false;
         if (sigFlt === "lowstock") {
-          const hasLow = PLATFORMS.some(pk => {
+          const hasLow = cmpSel.some(pk => {
             const po = r.platforms?.[pk];
             return po && po.avg && isLowStockQty(po.cnt || 1, r.keeping);
           });
@@ -3726,13 +3952,27 @@
         }
         return true;
       });
+      rows.sort((a, b) => (a.platforms?.[cmpBase]?.avg ? 0 : 1) - (b.platforms?.[cmpBase]?.avg ? 0 : 1));
 
       const sumEl = document.getElementById("matrixCountSummary");
       if (sumEl) sumEl.textContent = `조회: ${fmtNum(rows.length)}건`;
 
+      // 선택 플랫폼 기준 동적 헤더 렌더링 (기준 플랫폼 → 선택 범위 최저/최고 → 비교 플랫폼 순)
+      const headEl = document.getElementById("matrixDesktopHead");
+      if (headEl) {
+        headEl.innerHTML = `
+          <tr class="bg-navy-900 text-white text-[11px] uppercase tracking-wider">
+            <th class="py-3 px-3 rounded-tl-lg">축종 / 등급 / 보관 / 부위 (고정)</th>
+            <th class="py-3 px-3 gb-main-th text-amber-200 border-x border-red-700">👑 [기준] ${escapeHtml(PCMP_LABELS[cmpBase] || cmpBase)}<br/><span class="text-[10px] font-normal text-red-100">(최저가🔗 / 최고가🔗 / 생산일 / 재고)</span></th>
+            <th class="py-3 px-3">선택 ${cmpSel.length}사 최저가 1위 / 최고가 (🔗)</th>
+            ${cmpOthers.map(pk => `<th class="py-3 px-3"><span style="color:${PCMP_COLORS[pk]};filter:brightness(1.6)">●</span> ${escapeHtml(pk)}<br/><span class="text-[10px] font-normal text-slate-300">(최저🔗 / 최고🔗 / ${escapeHtml(cmpBase)}대비)</span></th>`).join("")}
+            <th class="py-3 px-3 rounded-tr-lg text-center">${escapeHtml(cmpBase)} 진단 / 바로가기</th>
+          </tr>`;
+      }
+
       function renderPlatformCell(r, pKey, overallMin, overallMax, gbBasePrice) {
         const po = r.platforms?.[pKey];
-        const isGbCol = pKey === "근본한우";
+        const isGbCol = pKey === cmpBase;
         if (!po || !po.avg) {
           return `<td class="py-3 px-3 text-slate-400 text-center ${isGbCol ? "bg-red-50/20 border-x border-red-100" : ""}">미취급/품절</td>`;
         }
@@ -3740,8 +3980,8 @@
         const mx = po.max || po.avg;
         const av = po.avg;
         const cnt = po.cnt || 1;
-        const minUrl = po.url || r.min_url;
-        const maxUrl = po.max_url || po.url || r.max_url;
+        const minUrl = po.url || "";
+        const maxUrl = po.max_url || po.url || "";
         const isWinner = overallMin && mn <= overallMin;
         const isLow = isLowStockQty(cnt, r.keeping);
         const lowLimit = getLowStockThreshold(r.keeping);
@@ -3750,18 +3990,19 @@
           ? "bg-red-50/40 border-x border-red-200"
           : (isWinner ? "bg-emerald-50/90" : "");
 
-        // 근본한우 대비 단가 편차 뱃지 (근본한우가 입점된 행은 근본한우 대비, 미입점 행은 시장최저가 대비)
+        // 기준 플랫폼 대비 단가 편차 뱃지 (기준 플랫폼이 입점된 행은 기준 대비, 미입점 행은 선택 플랫폼 최저가 대비)
+        const baseShort = cmpBase === "근본한우" ? "근본" : cmpBase;
         let deltaBadge = "";
         if (isGbCol) {
-          deltaBadge = `<span class="px-1.5 py-0.2 text-[10px] rounded bg-red-600 text-white font-extrabold">👑메인기준</span>`;
+          deltaBadge = `<span class="px-1.5 py-0.2 text-[10px] rounded bg-red-600 text-white font-extrabold">👑기준${isWinner ? "·최저1위" : ""}</span>`;
         } else if (gbBasePrice) {
           const vsGb = mn - gbBasePrice;
           if (vsGb === 0) {
-            deltaBadge = `<span class="px-1.5 py-0.2 text-[10px] rounded bg-slate-200 text-slate-700 font-bold">근본동일</span>`;
+            deltaBadge = `<span class="px-1.5 py-0.2 text-[10px] rounded bg-slate-200 text-slate-700 font-bold">${escapeHtml(baseShort)}동일</span>`;
           } else if (vsGb > 0) {
-            deltaBadge = `<span class="px-1.5 py-0.2 text-[10px] rounded bg-emerald-100 text-emerald-800 font-extrabold num-tab">근본대비 +${fmtNum(vsGb)}원</span>`;
+            deltaBadge = `<span class="px-1.5 py-0.2 text-[10px] rounded bg-emerald-100 text-emerald-800 font-extrabold num-tab">${escapeHtml(baseShort)}대비 +${fmtNum(vsGb)}원</span>`;
           } else {
-            deltaBadge = `<span class="px-1.5 py-0.2 text-[10px] rounded bg-red-100 text-red-700 font-extrabold num-tab">근본대비 ${fmtNum(vsGb)}원</span>`;
+            deltaBadge = `<span class="px-1.5 py-0.2 text-[10px] rounded bg-red-100 text-red-700 font-extrabold num-tab">${escapeHtml(baseShort)}대비 ${fmtNum(vsGb)}원</span>`;
           }
         } else if (isWinner) {
           deltaBadge = `<span class="px-1.5 py-0.2 text-[10px] rounded bg-emerald-600 text-white font-bold">최저1위</span>`;
@@ -3797,23 +4038,23 @@
       }
 
       const tbodyHtml = rows.slice(0, 260).map(r => {
-        let overallMin = r.comp_min || r.comp_avg || null;
-        let overallMax = r.comp_max || r.comp_avg || null;
-        const gbObj = r.platforms?.["근본한우"];
+        const selRange = computeCmpRange(r, cmpSel);
+        const overallMin = selRange.min;
+        const overallMax = selRange.max;
+        const gbObj = r.platforms?.[cmpBase];
         const gbBasePrice = gbObj?.min || gbObj?.avg || null;
-        if (gbObj?.min && (!overallMin || gbObj.min < overallMin)) overallMin = gbObj.min;
-        if (gbObj?.max && (!overallMax || gbObj.max > overallMax)) overallMax = gbObj.max;
 
-        const dp = r.diff_pct;
-        let sigBadge = `<span class="px-2 py-1 rounded-md bg-slate-100 text-slate-500 font-bold text-[11px]">미입점</span>`;
+        const dp = computeBaseDiffPct(r);
+        let sigBadge = `<span class="px-2 py-1 rounded-md bg-slate-100 text-slate-500 font-bold text-[11px]">${escapeHtml(cmpBase)} 미입점</span>`;
         if (gbObj?.avg && dp !== null && dp !== undefined) {
           if (dp >= 0) {
             sigBadge = `<span class="px-2 py-1 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold text-[11px]">✅ +${dp.toFixed(1)}% 우위</span>`;
           } else {
             sigBadge = `<span class="px-2 py-1 rounded-md bg-red-100 text-red-700 border border-red-300 font-extrabold text-[11px]">🚨 ${dp.toFixed(1)}% 열위</span>`;
           }
+        } else if (gbObj?.avg) {
+          sigBadge = `<span class="px-2 py-1 rounded-md bg-slate-100 text-slate-600 font-bold text-[11px]">비교 플랫폼 미취급</span>`;
         }
-        const targetUrl = expandUrl(gbObj?.url || r.min_url);
         const isAmso = r.cattle === "한우암소";
 
         return `
@@ -3829,28 +4070,28 @@
                 <span>${escapeHtml(r.part)}</span>
               </div>
             </td>
-            <!-- 👑 근본한우 메인 기준 컬럼을 가장 앞에 배치 -->
-            ${renderPlatformCell(r, "근본한우", overallMin, overallMax, gbBasePrice)}
+            <!-- 👑 기준 플랫폼 컬럼을 가장 앞에 배치 -->
+            ${renderPlatformCell(r, cmpBase, overallMin, overallMax, gbBasePrice)}
             <td class="py-3 px-3 bg-slate-50/80">
               <div class="text-[11px] font-extrabold text-blue-700 num-tab">
-                최저: ${overallMin ? fmtLink(r.min_url, fmtNum(overallMin) + "원/kg", "text-blue-700 font-extrabold hover:underline") : "-"}
+                최저: ${overallMin ? fmtLink(selRange.minUrl, fmtNum(overallMin) + "원/kg", "text-blue-700 font-extrabold hover:underline") : "-"}
               </div>
               <div class="text-[10px] text-slate-600 mt-0.5 max-w-[180px] truncate">
-                ${r.min_detail ? fmtLink(r.min_url, r.min_detail, "text-slate-600 hover:underline") : "-"}
+                ${selRange.minLabel ? fmtLink(selRange.minUrl, selRange.minLabel, "text-slate-600 hover:underline") : "-"}
               </div>
               <div class="text-[11px] font-bold text-amber-800 mt-1 num-tab">
-                최고: ${overallMax ? fmtLink(r.max_url, fmtNum(overallMax) + "원/kg", "text-amber-800 font-extrabold hover:underline") : "-"}
+                최고: ${overallMax ? fmtLink(selRange.maxUrl, fmtNum(overallMax) + "원/kg", "text-amber-800 font-extrabold hover:underline") : "-"}
               </div>
               <div class="text-[10px] text-slate-500 max-w-[180px] truncate">
-                ${r.max_detail ? fmtLink(r.max_url, r.max_detail, "text-slate-500 hover:underline") : "-"}
+                ${selRange.maxLabel ? fmtLink(selRange.maxUrl, selRange.maxLabel, "text-slate-500 hover:underline") : "-"}
               </div>
             </td>
-            ${COMP_PLATFORMS.map(pk => renderPlatformCell(r, pk, overallMin, overallMax, gbBasePrice)).join("")}
+            ${cmpOthers.map(pk => renderPlatformCell(r, pk, overallMin, overallMax, gbBasePrice)).join("")}
             <td class="py-3 px-3 text-center space-y-1.5">
               <div>${sigBadge}</div>
               <div class="flex flex-col gap-1 items-center">
-                ${r.min_url ? `<a href="${escapeHtml(expandUrl(r.min_url))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-bold">최저가 상품 ↗</a>` : ""}
-                ${r.max_url ? `<a href="${escapeHtml(expandUrl(r.max_url))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-navy-900 hover:bg-slate-700 text-white text-[10px] font-bold">최고가 상품 ↗</a>` : ""}
+                ${selRange.minUrl ? `<a href="${escapeHtml(expandUrl(selRange.minUrl))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-bold">최저가 상품 ↗</a>` : ""}
+                ${selRange.maxUrl ? `<a href="${escapeHtml(expandUrl(selRange.maxUrl))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-navy-900 hover:bg-slate-700 text-white text-[10px] font-bold">최고가 상품 ↗</a>` : ""}
               </div>
             </td>
           </tr>
@@ -3885,16 +4126,93 @@
       return lines.join("");
     }
 
+    // [요청사항 반영] 선택 플랫폼 기준 생산일자 구간(신선육 ≤14일 / 숙성·장기 ≥15일) 최저·최고 상품 산출
+    function buildCohortIndexForPlatforms(cohorts, plats) {
+      const idx = {};
+      (cohorts || []).forEach(c => {
+        if (!plats.includes(c.platform)) return;
+        const k = `${c.cattle}|${c.keeping}|${c.part}|${c.grade}`;
+        (idx[k] = idx[k] || []).push(c);
+      });
+      return idx;
+    }
+
+    function getFreshAgedForRow(r, cohortIdx) {
+      if (isAllPlatformsSelected()) {
+        const hasF = Boolean(r.fresh_range && r.fresh_range !== "-");
+        const hasA = Boolean(r.aged_range && r.aged_range !== "-");
+        return {
+          hasFresh: hasF, hasAged: hasA,
+          fMinTxt: r.fresh_min_txt, fMinUrl: r.fresh_min_url, fMaxTxt: r.fresh_max_txt, fMaxUrl: r.fresh_max_url, fRaw: r.fresh_range,
+          aMinTxt: r.aged_min_txt, aMinUrl: r.aged_min_url, aMaxTxt: r.aged_max_txt, aMaxUrl: r.aged_max_url, aRaw: r.aged_range
+        };
+      }
+      const list = (cohortIdx[`${r.cattle}|${r.keeping}|${r.part}|${r.grade}`] || []).slice();
+      // 코호트 표본에 없는 플랫폼도 누락되지 않도록, 각 선택 플랫폼의 최저가·최고가 상품(브랜드·생산일)을 후보로 함께 반영
+      const snapRef = String(ARCHIVE.snapshots[STATE.currentSnapIdx]?.collected_date || "").slice(0, 10);
+      const refTs = Date.parse(snapRef) || Date.now();
+      const parseDt = s => { const m = String(s || "").match(/(\d{4}-\d{2}-\d{2})/); return m ? m[1] : ""; };
+      getCmpPlatforms().forEach(p => {
+        const po = r.platforms?.[p];
+        if (!po || !po.avg) return;
+        [[po.min || po.avg, po.b_min, po.url], [po.max || po.avg, po.b_max || po.b_min, po.max_url || po.url]].forEach(([price, bLabel, url]) => {
+          const dt = parseDt(bLabel);
+          if (!dt) return;
+          const el = Math.max(0, Math.round((refTs - Date.parse(dt)) / 86400000));
+          list.push({ platform: p, brand: String(bLabel || "").replace(/\s*\(\d{4}-\d{2}-\d{2}\)\s*$/, ""), dt_range: dt, elapsed: el, min: price, max: price, avg: price, min_url: url, max_url: url });
+        });
+      });
+      const lbl = c => `${String(c.brand || "-").split("(")[0]}[${c.platform}], ${c.dt_range || "-"}`;
+      const pick = arr => {
+        if (!arr.length) return null;
+        const mn = arr.reduce((a, b) => ((b.min || b.avg) < (a.min || a.avg) ? b : a));
+        const mx = arr.reduce((a, b) => ((b.max || b.avg) > (a.max || a.avg) ? b : a));
+        return {
+          minTxt: `최저 ${fmtNum(mn.min || mn.avg)}원(${lbl(mn)})`, minUrl: mn.min_url || mn.max_url || "",
+          maxTxt: `최고 ${fmtNum(mx.max || mx.avg)}원(${lbl(mx)})`, maxUrl: mx.max_url || mx.min_url || ""
+        };
+      };
+      const f = pick(list.filter(c => (c.elapsed || 0) <= 14 && c.dt_range && c.dt_range !== "-"));
+      const a = pick(list.filter(c => (c.elapsed || 0) >= 15));
+      return {
+        hasFresh: Boolean(f), hasAged: Boolean(a),
+        fMinTxt: f?.minTxt, fMinUrl: f?.minUrl, fMaxTxt: f?.maxTxt, fMaxUrl: f?.maxUrl, fRaw: "-",
+        aMinTxt: a?.minTxt, aMinUrl: a?.minUrl, aMaxTxt: a?.maxTxt, aMaxUrl: a?.maxUrl, aRaw: "-"
+      };
+    }
+
     function renderView3ProductionDate() {
       const snap = ARCHIVE.snapshots[STATE.currentSnapIdx];
       syncView3KeepingUI();
       // 3번 뷰 전용 냉장/냉동 구분필터(STATE.view3Keeping) 적용 (설정되어 있으면 우선, 아니면 글로벌 STATE.keeping)
       const effView3Keep = STATE.view3Keeping !== "ALL" ? STATE.view3Keeping : STATE.keeping;
-      const filteredCohorts = (snap.cohorts || []).filter(c => matchesGlobal5Filters(c, false, effView3Keep));
-      const filteredGrades = snap.grade_rows.filter(g => matchesGlobal5Filters(g, false, effView3Keep));
+      // [요청사항 반영] 플랫폼별 비교 탭: 선택 플랫폼만 대상으로 비교 / 기준 플랫폼 대비 편차 산출
+      const cmpSel = getCmpPlatforms();
+      const cmpBase = getCmpBase();
+      const cmpOthers = getCmpOthers();
+      const baseLbl = PCMP_LABELS[cmpBase] || cmpBase;
+      const filteredCohorts = (snap.cohorts || []).filter(c => matchesGlobal5Filters(c, false, effView3Keep) && cmpSel.includes(c.platform));
+      const filteredGrades = snap.grade_rows.filter(g => matchesGlobal5Filters(g, false, effView3Keep) && computeCmpRange(g, cmpSel).n > 0);
+      const cohortIdx = buildCohortIndexForPlatforms(snap.cohorts || [], cmpSel);
       const mode = document.getElementById("prodDateFilterMode")?.value || "ALL";
 
-      // 1) 상단 4열 생산경과일 구간 요약 카드 (부위 탭 & 냉장/냉동 필터 클릭 시 즉시 반응 + 최저/최고 기준 상품명·URL 1:1 매핑)
+      // 0) 동적 헤더 (기준 플랫폼 / 선택 플랫폼 구성 반영)
+      const headEl = document.getElementById("prodDateDesktopHead");
+      if (headEl) {
+        headEl.innerHTML = `
+          <tr class="bg-slate-900 text-white text-[11px]">
+            <th class="py-2.5 px-3 rounded-tl-lg">축종 / 등급 / 보관 / 부위 (고정)</th>
+            <th class="py-2.5 px-3 gb-main-th text-amber-200 border-x border-red-700">👑 [기준] ${escapeHtml(baseLbl)}<br/><span class="text-[10px] font-normal text-red-100">(최저가🔗 ~ 최고가🔗 / 생산일 / 재고)</span></th>
+            <th class="py-2.5 px-3 bg-emerald-950 text-emerald-200">🌱 당월 신선육 (14일 이내)<br/><span class="text-[10px] font-normal text-emerald-100">선택 ${cmpSel.length}사 최저가🔗 ~ 최고가🔗</span></th>
+            <th class="py-2.5 px-3 bg-amber-950 text-amber-200">⏳ 숙성/장기보관 (15일+)<br/><span class="text-[10px] font-normal text-amber-100">선택 ${cmpSel.length}사 최저가🔗 ~ 최고가🔗</span></th>
+            <th class="py-2.5 px-3">비교 플랫폼별 최저가🔗 ~ 최고가🔗<br/><span class="text-[10px] font-normal text-slate-300">(${escapeHtml(cmpOthers.join("·"))} vs ${escapeHtml(cmpBase)})</span></th>
+            <th class="py-2.5 px-3">선택 ${cmpSel.length}사 최저가 (🔗)</th>
+            <th class="py-2.5 px-3">선택 ${cmpSel.length}사 최고가 (🔗)</th>
+            <th class="py-2.5 px-3 rounded-tr-lg">${escapeHtml(cmpBase)} 대비 진단 / 바로가기</th>
+          </tr>`;
+      }
+
+      // 1) 상단 4열 생산경과일 구간 요약 카드 (선택 플랫폼 + 부위 탭 & 냉장/냉동 필터 즉시 반응 + 최저/최고 기준 상품명·URL 1:1 매핑)
       const bucketDefs = [
         { key: "FRESH", label: "🌱 당월 신선육 (0~14일)", match: c => (c.elapsed || 0) <= 14, border: "border-emerald-300" },
         { key: "NORM", label: "📦 숙성적기 (15~30일)", match: c => (c.elapsed || 0) >= 15 && (c.elapsed || 0) <= 30, border: "border-blue-300" },
@@ -3919,6 +4237,15 @@
           : "-";
         const minTargetUrl = bestMinObj ? bestMinObj.min_url : "";
         const maxTargetUrl = bestMaxObj ? (bestMaxObj.max_url || bestMaxObj.min_url) : "";
+        // 구간 내 플랫폼별 최저가 미니 비교 (선택 플랫폼끼리)
+        const platMini = cmpSel.map(p => {
+          const ps = sub.filter(x => x.platform === p && x.min);
+          if (!ps.length) return "";
+          const m = ps.reduce((a, b) => (b.min < a.min ? b : a));
+          return `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">
+              <span style="color:${PCMP_COLORS[p]}">●</span>${escapeHtml(p === "근본한우" ? "근본" : p)} ${fmtLink(m.min_url, fmtNum(m.min), "font-bold text-slate-800 hover:underline")}
+            </span>`;
+        }).filter(Boolean).join("");
         return `
           <div class="bg-white rounded-2xl p-4 border ${bd.border} shadow-xs flex flex-col justify-between">
             <div class="flex items-center justify-between">
@@ -3945,6 +4272,7 @@
                 </div>
               </div>
             </div>
+            ${platMini ? `<div class="flex flex-wrap gap-1 text-[10px] num-tab mb-2">${platMini}</div>` : ""}
             <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex justify-between num-tab">
               <span>평균단가: <strong>${avgV ? fmtNum(avgV) + "원/kg" : "-"}</strong></span>
               <span>재고옵션: <strong>${fmtNum(stk)}건</strong></span>
@@ -3953,69 +4281,68 @@
         `;
       }).join("");
 
-      // 2) 노후 재고 덤핑 착시 감지 리포트 (신선육 최저/최고 URL & 숙성육 최저/최고 URL 각각 1:1 정밀 매핑)
-      const dumpingRows = filteredGrades.filter(gr => gr.aged_range && gr.aged_range !== "-" && gr.fresh_range && gr.fresh_range !== "-");
+      // 2) 노후 재고 덤핑 착시 감지 리포트 (선택 플랫폼 기준 신선육 / 숙성육 최저·최고 URL 1:1 정밀 매핑)
+      const dumpingRows = filteredGrades
+        .map(gr => ({ gr, fa: getFreshAgedForRow(gr, cohortIdx), rng: computeCmpRange(gr, cmpSel) }))
+        .filter(x => x.fa.hasFresh && x.fa.hasAged);
       document.getElementById("dumpingAlertBadge").textContent = `${dumpingRows.length}건`;
       document.getElementById("dumpingAlertCards").innerHTML = dumpingRows.length === 0
-        ? `<div class="p-4 text-xs text-slate-500 bg-slate-50 rounded-xl">선택 필터 조건에서 장기재고 착시 품목이 없습니다.</div>`
-        : dumpingRows.slice(0, 20).map(gr => `
+        ? `<div class="p-4 text-xs text-slate-500 bg-slate-50 rounded-xl">선택 필터·플랫폼 조건에서 장기재고 착시 품목이 없습니다.</div>`
+        : dumpingRows.slice(0, 20).map(({ gr, fa, rng }) => `
           <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-300 space-y-1.5">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-1 flex-wrap">
                 ${cattleBadge(gr.cattle)} ${gradeBadge(gr.grade)} ${keepingBadge(gr.keeping)}
                 <strong class="text-xs font-extrabold text-slate-900">${escapeHtml(gr.part)}</strong>
               </div>
-              <span class="px-2 py-0.5 rounded bg-amber-600 text-white text-[11px] font-extrabold num-tab">편차 +${fmtNum((gr.comp_max || 0) - (gr.comp_min || 0))}원</span>
+              <span class="px-2 py-0.5 rounded bg-amber-600 text-white text-[11px] font-extrabold num-tab">편차 +${fmtNum((rng.max || 0) - (rng.min || 0))}원</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px] bg-white p-2 rounded-lg border border-amber-200">
               <div>
                 <span class="text-emerald-800 font-bold block mb-0.5">🌱 당월 신선육(≤14일) 최저/최고</span>
                 <div class="text-[10px] text-slate-700 space-y-0.5">
-                  ${renderSplitMinMaxRangeHtml(gr.fresh_min_txt, gr.fresh_min_url, gr.fresh_max_txt, gr.fresh_max_url, gr.fresh_range, "text-emerald-800 font-bold hover:underline", "text-slate-700 font-semibold hover:underline")}
+                  ${renderSplitMinMaxRangeHtml(fa.fMinTxt, fa.fMinUrl, fa.fMaxTxt, fa.fMaxUrl, fa.fRaw, "text-emerald-800 font-bold hover:underline", "text-slate-700 font-semibold hover:underline")}
                 </div>
               </div>
               <div>
                 <span class="text-amber-800 font-bold block mb-0.5">⏳ 숙성/장기(≥15일) 최저/최고</span>
                 <div class="text-[10px] text-slate-700 space-y-0.5">
-                  ${renderSplitMinMaxRangeHtml(gr.aged_min_txt, gr.aged_min_url, gr.aged_max_txt, gr.aged_max_url, gr.aged_range, "text-amber-900 font-bold hover:underline", "text-slate-700 font-semibold hover:underline")}
+                  ${renderSplitMinMaxRangeHtml(fa.aMinTxt, fa.aMinUrl, fa.aMaxTxt, fa.aMaxUrl, fa.aRaw, "text-amber-900 font-bold hover:underline", "text-slate-700 font-semibold hover:underline")}
                 </div>
               </div>
             </div>
             <div class="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
               <div class="min-w-0 flex-1 space-y-0.5">
-                <div class="text-emerald-900 font-semibold truncate">최저기준: ${fmtLink(gr.min_url, gr.min_detail || "-", "text-emerald-800 font-bold hover:underline")}</div>
-                <div class="text-amber-950 font-semibold truncate">최고기준: ${fmtLink(gr.max_url, gr.max_detail || "-", "text-amber-900 font-bold hover:underline")}</div>
+                <div class="text-emerald-900 font-semibold truncate">최저기준: ${fmtLink(rng.minUrl, rng.minLabel || "-", "text-emerald-800 font-bold hover:underline")}</div>
+                <div class="text-amber-950 font-semibold truncate">최고기준: ${fmtLink(rng.maxUrl, rng.maxLabel || "-", "text-amber-900 font-bold hover:underline")}</div>
               </div>
               <div class="flex gap-1 shrink-0">
-                ${gr.min_url ? `<a href="${escapeHtml(expandUrl(gr.min_url))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-emerald-700 text-white text-[10px] font-bold">최저상품 ↗</a>` : ""}
-                ${gr.max_url ? `<a href="${escapeHtml(expandUrl(gr.max_url))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-amber-800 text-white text-[10px] font-bold">최고상품 ↗</a>` : ""}
+                ${rng.minUrl ? `<a href="${escapeHtml(expandUrl(rng.minUrl))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-emerald-700 text-white text-[10px] font-bold">최저상품 ↗</a>` : ""}
+                ${rng.maxUrl ? `<a href="${escapeHtml(expandUrl(rng.maxUrl))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-amber-800 text-white text-[10px] font-bold">최고상품 ↗</a>` : ""}
               </div>
             </div>
           </div>
         `).join("");
 
-      // 3) 생산일자 구간 차트 (👑근본한우 메인 대비 타사 최저/평균/최고가)
+      // 3) 생산일자 구간 차트 (기준 플랫폼 vs 선택 비교 플랫폼 각각의 최저가)
       const ctx = document.getElementById("prodDateSpreadChart");
       if (ctx && typeof Chart !== "undefined") {
-        const sortedChartRows = [...filteredGrades].sort((a, b) => (a.platforms?.["근본한우"]?.avg ? 0 : 1) - (b.platforms?.["근본한우"]?.avg ? 0 : 1)).slice(0, 16);
+        const sortedChartRows = [...filteredGrades]
+          .filter(r => computeCmpRange(r, cmpSel).n >= 2 || r.platforms?.[cmpBase]?.avg)
+          .sort((a, b) => (a.platforms?.[cmpBase]?.avg ? 0 : 1) - (b.platforms?.[cmpBase]?.avg ? 0 : 1))
+          .slice(0, 16);
         const labels = sortedChartRows.map(r => `${r.cattle === "한우암소" ? "[암]" : "[거]"}${r.part}(${r.grade}·${r.keeping})`);
-        const gbData = sortedChartRows.map(r => r.platforms?.["근본한우"]?.min || r.platforms?.["근본한우"]?.avg || null);
-        const minData = sortedChartRows.map(r => r.comp_min || null);
-        const avgData = sortedChartRows.map(r => r.comp_avg || null);
-        const maxData = sortedChartRows.map(r => r.comp_max || null);
+        const datasets = [cmpBase, ...cmpOthers].map(p => ({
+          label: p === cmpBase ? `👑 ${p}(기준) 최저가` : `${p} 최저가`,
+          data: sortedChartRows.map(r => r.platforms?.[p]?.min || r.platforms?.[p]?.avg || null),
+          backgroundColor: PCMP_COLORS[p],
+          borderRadius: 4
+        }));
 
         if (STATE.charts.prodDateSpread) STATE.charts.prodDateSpread.destroy();
         STATE.charts.prodDateSpread = new Chart(ctx, {
           type: "bar",
-          data: {
-            labels,
-            datasets: [
-              { label: "👑 근본한우(메인 기준)", data: gbData, backgroundColor: "#DC2626", borderRadius: 4 },
-              { label: "📉 타사 최저가(Min)", data: minData, backgroundColor: "#10B981", borderRadius: 4 },
-              { label: "📊 타사 평균가(Avg)", data: avgData, backgroundColor: "#3B82F6", borderRadius: 4 },
-              { label: "📈 타사 최고가(Max)", data: maxData, backgroundColor: "#64748B", borderRadius: 4 }
-            ]
-          },
+          data: { labels, datasets },
           options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -4026,18 +4353,20 @@
         });
       }
 
-      // 4) [요청사항 반영] 근본한우를 메인으로 대비 타플랫폼 상품 데이터 & 생산일자별 최저/최고가 1:1 매트릭스
+      // 4) [요청사항 반영] 기준 플랫폼 대비 선택 플랫폼 상품 데이터 & 생산일자별 최저/최고가 1:1 매트릭스
       let sortedForView3 = [...filteredGrades].sort((a, b) => {
-        const aGb = a.platforms?.["근본한우"]?.avg ? 0 : 1;
-        const bGb = b.platforms?.["근본한우"]?.avg ? 0 : 1;
+        const aGb = a.platforms?.[cmpBase]?.avg ? 0 : 1;
+        const bGb = b.platforms?.[cmpBase]?.avg ? 0 : 1;
         return aGb - bGb;
       });
       if (mode === "GB_ONLY") {
-        sortedForView3 = sortedForView3.filter(r => r.platforms?.["근본한우"]?.avg);
+        sortedForView3 = sortedForView3.filter(r => r.platforms?.[cmpBase]?.avg);
+      } else if (mode === "BOTH") {
+        sortedForView3 = sortedForView3.filter(r => computeCmpRange(r, cmpSel).n >= 2);
       }
 
       document.getElementById("prodDateDesktopBody").innerHTML = sortedForView3.slice(0, 200).map(r => {
-        const gb = r.platforms?.["근본한우"];
+        const gb = r.platforms?.[cmpBase];
         const gbMin = gb?.min || gb?.avg || null;
         const gbMax = gb?.max || gb?.avg || null;
         const gbMinUrl = gb?.url || "";
@@ -4053,12 +4382,15 @@
              <div class="text-[10px] text-slate-600 mt-0.5">
                ${escapeHtml(gb.b_min || "-")} · 재고 ${fmtNum(gb.cnt || 1)}건 ${gbLow ? '<span class="text-red-600 font-bold">⚠️주의</span>' : ""}
              </div>`
-          : `<span class="text-slate-400 font-semibold">미입점 (타사비교)</span>`;
+          : `<span class="text-slate-400 font-semibold">${escapeHtml(cmpBase)} 미입점</span>`;
 
-        // 타플랫폼 5곳(미트박스·금천·프렌즈·탑·본대로) 최저가🔗(po.url) ~ 최고가🔗(po.max_url) 1:1 매핑 및 근본한우 대비 편차 요약
-        const compBadgesHtml = COMP_PLATFORMS.map(pk => {
+        // 선택 비교 플랫폼 최저가🔗(po.url) ~ 최고가🔗(po.max_url) 1:1 매핑 및 기준 플랫폼 대비 편차 요약
+        const compBadgesHtml = cmpOthers.map(pk => {
           const po = r.platforms?.[pk];
-          if (!po || !po.avg) return "";
+          if (!po || !po.avg) {
+            return `<div class="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 py-0.5 text-slate-400">
+              <span class="font-bold"><span style="color:${PCMP_COLORS[pk]}">●</span> ${escapeHtml(pk)}</span><span>미취급</span></div>`;
+          }
           const cMin = po.min || po.avg;
           const cMax = po.max || po.avg;
           const pMinUrl = po.url || "";
@@ -4066,18 +4398,20 @@
           const diffStr = gbMin ? ((cMin - gbMin) >= 0 ? `+${fmtNum(cMin - gbMin)}` : `${fmtNum(cMin - gbMin)}`) : "";
           const diffCls = gbMin ? ((cMin - gbMin) >= 0 ? "text-emerald-700" : "text-red-600") : "text-slate-500";
           return `<div class="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 py-0.5">
-            <span class="font-bold text-slate-700">${escapeHtml(pk)}</span>
+            <span class="font-bold text-slate-700"><span style="color:${PCMP_COLORS[pk]}">●</span> ${escapeHtml(pk)}</span>
             <span class="num-tab">
               <span title="최저기준: ${escapeHtml(po.b_min || pk)}">${fmtLink(pMinUrl, fmtNum(cMin) + "원", "font-extrabold text-blue-700 hover:underline")}</span>
               ~ <span title="최고기준: ${escapeHtml(po.b_max || po.b_min || pk)}">${fmtLink(pMaxUrl, fmtNum(cMax) + "원", "font-bold text-amber-800 hover:underline")}</span>
               ${diffStr ? `<strong class="${diffCls} ml-1">(${diffStr})</strong>` : ""}
             </span>
           </div>`;
-        }).filter(Boolean).join("");
+        }).join("");
 
-        const dp = r.diff_pct;
+        const rng = computeCmpRange(r, cmpSel);
+        const fa = getFreshAgedForRow(r, cohortIdx);
+        const dp = computeBaseDiffPct(r);
         const diagTxt = gb && gb.avg && dp !== null && dp !== undefined
-          ? (dp >= 0 ? `✅ 근본한우 +${dp.toFixed(1)}% 가격우위` : `🚨 근본한우 ${dp.toFixed(1)}% 단가열위`)
+          ? (dp >= 0 ? `✅ ${cmpBase} +${dp.toFixed(1)}% 가격우위` : `🚨 ${cmpBase} ${dp.toFixed(1)}% 단가열위`)
           : `생산일 범위: ${r.dt_range || "-"}`;
 
         return `
@@ -4088,36 +4422,37 @@
             </td>
             <td class="py-2.5 px-3 bg-red-50/40 border-x border-red-200">${gbHtml}</td>
             <td class="py-2.5 px-3 text-[11px] text-emerald-950 max-w-[230px]">
-              ${renderSplitMinMaxRangeHtml(r.fresh_min_txt, r.fresh_min_url, r.fresh_max_txt, r.fresh_max_url, r.fresh_range, "text-emerald-800 font-extrabold hover:underline", "text-emerald-950 font-semibold hover:underline")}
+              ${fa.hasFresh ? renderSplitMinMaxRangeHtml(fa.fMinTxt, fa.fMinUrl, fa.fMaxTxt, fa.fMaxUrl, fa.fRaw, "text-emerald-800 font-extrabold hover:underline", "text-emerald-950 font-semibold hover:underline") : "-"}
             </td>
             <td class="py-2.5 px-3 text-[11px] text-amber-950 max-w-[230px]">
-              ${renderSplitMinMaxRangeHtml(r.aged_min_txt, r.aged_min_url, r.aged_max_txt, r.aged_max_url, r.aged_range, "text-amber-800 font-extrabold hover:underline", "text-amber-950 font-semibold hover:underline")}
+              ${fa.hasAged ? renderSplitMinMaxRangeHtml(fa.aMinTxt, fa.aMinUrl, fa.aMaxTxt, fa.aMaxUrl, fa.aRaw, "text-amber-800 font-extrabold hover:underline", "text-amber-950 font-semibold hover:underline") : "-"}
             </td>
             <td class="py-2 px-3 min-w-[250px]">${compBadgesHtml || "-"}</td>
             <td class="py-2.5 px-3 text-[11px] font-bold text-blue-700 max-w-[200px]">
-              ${fmtLink(r.min_url, r.min_detail || "-", "text-blue-700 font-extrabold hover:underline")}
+              ${rng.min ? `${fmtLink(rng.minUrl, fmtNum(rng.min) + "원", "text-blue-700 font-extrabold hover:underline")}<div class="text-[10px] text-slate-500 font-semibold truncate">${escapeHtml(rng.minLabel)}</div>` : "-"}
             </td>
             <td class="py-2.5 px-3 text-[11px] font-bold text-amber-800 max-w-[200px]">
-              ${fmtLink(r.max_url, r.max_detail || "-", "text-amber-800 font-extrabold hover:underline")}
+              ${rng.max ? `${fmtLink(rng.maxUrl, fmtNum(rng.max) + "원", "text-amber-800 font-extrabold hover:underline")}<div class="text-[10px] text-slate-500 font-semibold truncate">${escapeHtml(rng.maxLabel)}</div>` : "-"}
             </td>
             <td class="py-2.5 px-3">
               <div class="text-[11px] font-bold ${dp !== null && dp < 0 ? "text-red-600" : "text-emerald-700"}">${escapeHtml(diagTxt)}</div>
               <div class="flex gap-1 mt-1">
-                ${r.min_url ? `<a href="${escapeHtml(expandUrl(r.min_url))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-emerald-700 text-white text-[10px] font-bold">최저상품 ↗</a>` : ""}
-                ${r.max_url ? `<a href="${escapeHtml(expandUrl(r.max_url))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-navy-900 text-white text-[10px] font-bold">최고상품 ↗</a>` : ""}
+                ${rng.minUrl ? `<a href="${escapeHtml(expandUrl(rng.minUrl))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-emerald-700 text-white text-[10px] font-bold">최저상품 ↗</a>` : ""}
+                ${rng.maxUrl ? `<a href="${escapeHtml(expandUrl(rng.maxUrl))}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-navy-900 text-white text-[10px] font-bold">최고상품 ↗</a>` : ""}
               </div>
             </td>
           </tr>
         `;
       }).join("");
 
-      // 모바일 카드 뷰도 동일하게 1:1 매핑 렌더링
+      // 모바일 카드 뷰도 동일하게 기준 플랫폼 / 선택 플랫폼 1:1 매핑 렌더링
       const mobWrap = document.getElementById("prodDateMobileCards");
       if (mobWrap) {
         mobWrap.innerHTML = sortedForView3.slice(0, 50).map(r => {
-          const gb = r.platforms?.["근본한우"];
+          const gb = r.platforms?.[cmpBase];
           const gbMin = gb?.min || gb?.avg || null;
-          const gbMax = gb?.max || gb?.avg || null;
+          const rng = computeCmpRange(r, cmpSel);
+          const fa = getFreshAgedForRow(r, cohortIdx);
           return `
             <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2 shadow-2xs">
               <div class="flex items-center justify-between">
@@ -4125,21 +4460,21 @@
                   ${cattleBadge(r.cattle)} ${gradeBadge(r.grade)} ${keepingBadge(r.keeping)}
                   <strong class="text-xs font-extrabold text-slate-900">[${escapeHtml(r.major)}] ${escapeHtml(r.part)}</strong>
                 </div>
-                ${gbMin ? `<span class="text-xs font-extrabold text-red-700">👑 ${fmtLink(gb.url, fmtNum(gbMin) + "원", "text-red-700 font-extrabold underline")}</span>` : `<span class="text-[11px] text-slate-400">미입점</span>`}
+                ${gbMin ? `<span class="text-xs font-extrabold text-red-700">👑 ${fmtLink(gb.url, fmtNum(gbMin) + "원", "text-red-700 font-extrabold underline")}</span>` : `<span class="text-[11px] text-slate-400">${escapeHtml(cmpBase)} 미입점</span>`}
               </div>
               <div class="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 p-2 rounded-lg">
                 <div>
                   <span class="font-bold text-emerald-800 block">🌱 당월 신선육(≤14일)</span>
-                  ${renderSplitMinMaxRangeHtml(r.fresh_min_txt, r.fresh_min_url, r.fresh_max_txt, r.fresh_max_url, r.fresh_range)}
+                  ${fa.hasFresh ? renderSplitMinMaxRangeHtml(fa.fMinTxt, fa.fMinUrl, fa.fMaxTxt, fa.fMaxUrl, fa.fRaw) : "-"}
                 </div>
                 <div>
                   <span class="font-bold text-amber-800 block">⏳ 숙성/장기(≥15일)</span>
-                  ${renderSplitMinMaxRangeHtml(r.aged_min_txt, r.aged_min_url, r.aged_max_txt, r.aged_max_url, r.aged_range)}
+                  ${fa.hasAged ? renderSplitMinMaxRangeHtml(fa.aMinTxt, fa.aMinUrl, fa.aMaxTxt, fa.aMaxUrl, fa.aRaw) : "-"}
                 </div>
               </div>
               <div class="text-[11px] space-y-0.5 pt-1 border-t border-slate-100">
-                <div>최저기준: ${fmtLink(r.min_url, r.min_detail || "-", "text-blue-700 font-extrabold hover:underline")}</div>
-                <div>최고기준: ${fmtLink(r.max_url, r.max_detail || "-", "text-amber-800 font-extrabold hover:underline")}</div>
+                <div>최저기준: ${fmtLink(rng.minUrl, rng.min ? `${fmtNum(rng.min)}원 ${rng.minLabel}` : "-", "text-blue-700 font-extrabold hover:underline")}</div>
+                <div>최고기준: ${fmtLink(rng.maxUrl, rng.max ? `${fmtNum(rng.max)}원 ${rng.maxLabel}` : "-", "text-amber-800 font-extrabold hover:underline")}</div>
               </div>
             </div>
           `;
@@ -4567,6 +4902,7 @@
 
     function renderAll() {
       rebuildRunSelectDropdown();
+      renderPlatformCompareBars();
       renderView1Dashboard();
       renderComparisonMatrix();
       renderView3ProductionDate();
@@ -4578,6 +4914,9 @@
     populateDynamicFilterOptions();
     syncFilterControlsUI();
     renderAll();
+    updateStickyFilterOffset();
+    try { if (localStorage.getItem("hanwoo_filter_collapsed_v1") === "1") toggleStickyFilterPanel(true); } catch (e) {}
+    setTimeout(updateStickyFilterOffset, 400);
     refreshWebScheduleStatus();
     setInterval(refreshWebScheduleStatus, 60000);
   </script>

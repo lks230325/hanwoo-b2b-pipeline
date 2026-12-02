@@ -897,7 +897,7 @@ def _slim_archive_for_html(archive_payload: Dict[str, Any]) -> Dict[str, Any]:
         s_copy["grade_rows"] = slim_grades
 
         src_cohorts = sn.get("cohorts", [])
-        if is_latest and len(src_cohorts) > 900:
+        if is_latest and len(src_cohorts) > 3000:
             # 최저가 순 상위 코호트와 최고가 순 상위 코호트를 모두 포함하여 구간 최저가·최고가 100% 정합성 보장
             by_min = sorted(src_cohorts, key=lambda x: (0 if x.get("platform") == "근본한우" else 1, x.get("min") or 999999))[:700]
             by_max = sorted(src_cohorts, key=lambda x: -(x.get("max") or 0))[:400]
@@ -910,7 +910,7 @@ def _slim_archive_for_html(archive_payload: Dict[str, Any]) -> Dict[str, Any]:
                     merged_cohorts.append(c_item)
             selected_cohorts = merged_cohorts
         else:
-            selected_cohorts = src_cohorts[:(900 if is_latest else 30)]
+            selected_cohorts = src_cohorts[:(3000 if is_latest else 30)]
 
         s_copy["cohorts"] = [
             {k: _shorten_url(v) for k, v in c.items() if v is not None and v != "-" and v != ""}
