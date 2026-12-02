@@ -510,6 +510,9 @@
           </span>
           <div id="quickPartChipBar" class="flex flex-wrap items-center gap-1"></div>
         </div>
+
+        <!-- [요청사항 반영] 2·3번 메뉴: 플랫폼별 비교 탭 + 빠른 비교 탭도 부위 탭과 함께 상단 고정 -->
+        <div id="stickyPlatformCompareRow" class="platform-compare-bar hidden pt-1.5 mt-0.5 border-t border-slate-200" data-pcmp-scope="sticky"></div>
       </div>
 
       <!-- 토스트 배너 -->
@@ -998,8 +1001,7 @@
               </div>
             </div>
 
-            <!-- [요청사항 반영] 플랫폼별 비교 탭 (비교하고 싶은 플랫폼끼리만 선택 비교 + 기준 플랫폼 지정) -->
-            <div class="platform-compare-bar mt-3" data-pcmp-scope="view2"></div>
+            <!-- (플랫폼별 비교 탭은 상단 고정 영역으로 이동) -->
 
             <!-- PC 비교 매트릭스 테이블 (상단 헤더 & 좌측 첫 컬럼 Sticky 고정) -->
             <div class="desktop-table-only sticky-table-wrap mt-4">
@@ -1067,10 +1069,7 @@
             </div>
           </div>
 
-          <!-- [요청사항 반영] 3번 메뉴 플랫폼별 비교 탭 (선택 플랫폼끼리만 생산일자 구간·최저/최고가 비교 + 기준 플랫폼 지정) -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 lg:p-4">
-            <div class="platform-compare-bar" data-pcmp-scope="view3"></div>
-          </div>
+          <!-- (3번 메뉴 플랫폼별 비교 탭은 상단 고정 영역으로 이동) -->
 
           <!-- 생산일자 신선도 구간별 요약 카드 4열 (부위 탭 & 냉장/냉동 필터 적용 시 실시간 반응!) -->
           <div id="prodBucketSummaryCards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
@@ -1917,6 +1916,9 @@
       });
       const badge = document.getElementById("currentViewBadge");
       if (badge) badge.textContent = VIEW_TITLES[viewNum] || "";
+      const pcmpRow = document.getElementById("stickyPlatformCompareRow");
+      if (pcmpRow) pcmpRow.classList.toggle("hidden", !(viewNum === 2 || viewNum === 3));
+      setTimeout(updateStickyFilterOffset, 30);
       syncFilterControlsUI();
       window.scrollTo({ top: 0, behavior: "smooth" });
       setTimeout(() => {
@@ -2159,7 +2161,7 @@
         const on = sel.includes(p);
         const isBase = p === base;
         return `<button type="button" onclick="togglePlatformCompare('${p}')"
-            class="pcmp-chip ${on ? "on" : "off"} px-2.5 py-1 rounded-lg border text-xs font-extrabold inline-flex items-center gap-1"
+            class="pcmp-chip ${on ? "on" : "off"} px-2 py-0.5 rounded-lg border text-[11px] font-extrabold inline-flex items-center gap-1"
             style="${on ? `background-color:${PCMP_COLORS[p]};` : ""}">
             ${on ? "✓" : "+"} ${escapeHtml(PCMP_LABELS[p])}${isBase ? ` <span class="ml-0.5 px-1 rounded bg-white/90 text-[10px] font-extrabold" style="color:${PCMP_COLORS[p]}">기준</span>` : ""}
           </button>`;
@@ -2168,16 +2170,16 @@
       const presetBtn = (key, label) =>
         `<button type="button" onclick="setPlatformComparePreset('${key}')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-900 border border-slate-200 text-[11px] font-bold">${label}</button>`;
       const html = `
-        <div class="flex flex-col gap-2">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-xs font-extrabold text-slate-800 mr-1">⚖️ 플랫폼별 비교 탭 <span class="text-[10px] font-semibold text-slate-500">(클릭으로 선택/해제 · 최소 2개)</span>:</span>
+        <div class="flex flex-col gap-1">
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="text-[11px] font-extrabold text-slate-800 mr-1">⚖️ 플랫폼별 비교 탭(상단 고정) <span class="text-[10px] font-semibold text-slate-500">(선택/해제 · 최소 2개)</span>:</span>
             ${chipsHtml}
             <span class="text-slate-300 mx-1">|</span>
             <label class="text-[11px] font-extrabold text-slate-700">기준 플랫폼:</label>
             <select onchange="setPlatformCompareBase(this.value)" class="rounded-lg border border-red-300 bg-red-50/50 px-2 py-0.5 text-xs font-extrabold text-red-900">${baseOpts}</select>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500">빠른 비교:</span>
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="text-[11px] font-bold text-slate-500">⚡ 빠른 비교(상단 고정):</span>
             ${presetBtn("ALL", "전체 6사")}
             ${presetBtn("GB_VS_미트박스", "근본한우 vs 미트박스")}
             ${presetBtn("GB_VS_금천미트", "근본한우 vs 금천미트")}
