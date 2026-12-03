@@ -187,32 +187,59 @@ def get_fixed_tunnel_url() -> str:
     return ""
 
 
+def _sync_completed_slots_from_archive() -> None:
+    """아카이브 JSON을 확인하여 이미 수집 완료된 날짜별 오전/오후 슬롯을 triggered_slots에 반영합니다."""
+    if not ARCHIVE_JSON_PATH.exists():
+        return
+    try:
+        arc = json.loads(ARCHIVE_JSON_PATH.read_text(encoding="utf-8"))
+        for s in arc.get("snapshots", []):
+            cdate = str(s.get("collected_date", "")).strip()
+            if len(cdate) < 10:
+                continue
+            d_part = cdate[:10]
+            if "09시30분" in cdate:
+                STATE["triggered_slots"].add(f"{d_part}_09:30")
+            elif "16시30분" in cdate:
+                STATE["triggered_slots"].add(f"{d_part}_16:30")
+            else:
+                import re
+                m_hr = re.search(r"\s(\d{1,2})시", cdate)
+                if m_hr:
+                    hr = int(m_hr.group(1))
+                    if hr < 15:
+                        STATE["triggered_slots"].add(f"{d_part}_09:30")
+                    else:
+                        STATE["triggered_slots"].add(f"{d_part}_16:30")
+    except Exception:
+        pass
+
+
 def weekday_scheduler_loop() -> None:
-    """매주 월~금(토·일 제외) 09:30 및 16:30 정각에 자동으로 크롤링을 실행합니다."""
-    logger.info("평일 스케줄러 가동 완료: 매주 월~금 09:30 / 16:30 자동 실행 (토·일 제외)")
-    # 서버 재기동 시 금일 이미 수집된 슬롯을 STATE['triggered_slots']에 등록
-    if ARCHIVE_JSON_PATH.exists():
-        try:
-            arc = json.loads(ARCHIVE_JSON_PATH.read_text(encoding="utf-8"))
-            for s in arc.get("snapshots", []):
-                cdate = str(s.get("collected_date", ""))
-                if "09시30분" in cdate:
-                    STATE["triggered_slots"].add(f"{cdate[:10]}_09:30")
-                elif "16시30분" in cdate:
-                    STATE["triggered_slots"].add(f"{cdate[:10]}_16:30")
-        except Exception:
-            pass
+    """매주 월~금(토·일 제외) 09:30 및 16:30 자동 크롤링 실행 (절전 복귀 시 누락 슬롯 자동 보완 포함)."""
+    logger.info("평일 스케줄러 가동 완료: 매주 월~금 09:30 / 16:30 자동 실행 및 절전 복귀 자동 보완 (토·일 제외)")
+    _sync_completed_slots_from_archive()
     while True:
         try:
             now = datetime.now()
             # 월(0)~금(4)만 실행, 토(5)·일(6)은 제외
             if now.weekday() < 5:
+                d_str = now.strftime("%Y-%m-%d")
                 hm = now.strftime("%H:%M")
-                if hm in ("09:30", "16:30"):
-                    slot_key = f"{now.strftime('%Y-%m-%d')}_{hm}"
+                target_slot: Optional[str] = None
+                if "09:30" <= hm < "16:25":
+                    target_slot = "09:30"
+                elif hm >= "16:30":
+                    target_slot = "16:30"
+
+                if target_slot:
+                    slot_key = f"{d_str}_{target_slot}"
                     if slot_key not in STATE["triggered_slots"]:
+                        _sync_completed_slots_from_archive()
+                    if slot_key not in STATE["triggered_slots"] and not STATE["is_crawling"]:
                         STATE["triggered_slots"].add(slot_key)
-                        label = f"{now.strftime('%Y-%m-%d')} {'09시30분' if hm == '09:30' else '16시30분'}"
+                        label = f"{d_str} {'09시30분' if target_slot == '09:30' else '16시30분'}"
+                        logger.info("평일 정기/보완 스케줄 트리거: %s (현재시각 %s)", label, hm)
                         t = threading.Thread(target=run_crawl_job, args=(label,), daemon=True)
                         t.start()
         except Exception as e:

@@ -9,6 +9,9 @@
   <meta name="NaverBot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
   <meta name="Daumoa" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="bingbot" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="theme-color" content="#0F172A" />
   <title>[근본한우 B2B 인텔리전스] 한우 6대 플랫폼 통합 관제 &amp; 시계열 웹 대시보드</title>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
@@ -1398,7 +1401,7 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
                 <span class="text-[11px] font-bold text-blue-600 uppercase">Append-Only 시계열 아카이브</span>
-                <h4 class="text-sm font-extrabold text-slate-900 mt-1">총 {{PRE_RUN_NO}}회차 누적 보존</h4>
+                <h4 id="view5TotalRunsTitle" class="text-sm font-extrabold text-slate-900 mt-1">총 {{PRE_RUN_NO}}회차 누적 보존</h4>
                 <p class="text-xs text-slate-600 mt-1">
                   6대 플랫폼(근본한우·미트박스·금천·미트프렌즈·탑미트·본대로) 원물 최저가·최고가·생산일자·브랜드와 축평원 지육경락시세를 시계열로 누적 관리합니다.
                 </p>
@@ -4752,6 +4755,10 @@
 
     // ===================== VIEW 5: 누적 DB 이력 & 시트 다운로드 =====================
     function renderView5History() {
+      const v5Title = document.getElementById("view5TotalRunsTitle");
+      if (v5Title && Array.isArray(ARCHIVE.snapshots)) {
+        v5Title.textContent = `총 ${ARCHIVE.snapshots.length}회차 누적 보존`;
+      }
       const tbody = document.getElementById("runsDesktopBody");
       if (!tbody) return;
       tbody.innerHTML = ARCHIVE.snapshots.map((sn, idx) => {
@@ -4808,12 +4815,19 @@
     }
 
     function rebuildRunSelectDropdown() {
-      const sel = document.getElementById("runSelect");
-      if (!sel || !Array.isArray(ARCHIVE.snapshots)) return;
-      sel.innerHTML = ARCHIVE.snapshots.map((sn, idx) => {
+      if (!Array.isArray(ARCHIVE.snapshots)) return;
+      const optsHtml = ARCHIVE.snapshots.map((sn, idx) => {
         const isLast = idx === ARCHIVE.snapshots.length - 1;
-        return `<option value="${idx}" ${idx === STATE.currentSnapIdx ? "selected" : ""}>#${idx + 1}회차 · ${sn.collected_date} (${fmtNum(sn.total_raw_rows)}건)${isLast ? " [최신]" : ""}</option>`;
+        const isSel = idx === STATE.currentSnapIdx ? " selected" : "";
+        return `<option value="${idx}"${isSel}>#${idx + 1}회차 | ${escapeHtml(sn.collected_date)} (${fmtNum(sn.total_raw_rows)}건)${isLast ? " [최신]" : ""}</option>`;
       }).join("");
+      ["pcRunSelector", "mobileRunSelector", "runSelect"].forEach(id => {
+        const sel = document.getElementById(id);
+        if (sel) {
+          sel.innerHTML = optsHtml;
+          sel.value = String(STATE.currentSnapIdx);
+        }
+      });
     }
 
     async function hotReloadLatestStaticArchive(showNotice = true) {
