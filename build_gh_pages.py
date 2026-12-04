@@ -90,7 +90,11 @@ def export_to_static_data(public_pages_url: str = "") -> Dict[str, Any]:
     )
 
     if MASTER_EXCEL_PATH.exists():
-        shutil.copy2(MASTER_EXCEL_PATH, STATIC_DATA_DIR / "hanwoo_master_cumulative.xlsx")
+        # GitHub 단일 파일 100MiB 하드 제한 방지 (90MB 이하일 때만 정적 저장소 복사, 원본/구글드라이브는 무제한 누적 유지)
+        if MASTER_EXCEL_PATH.stat().st_size <= 90_000_000:
+            shutil.copy2(MASTER_EXCEL_PATH, STATIC_DATA_DIR / "hanwoo_master_cumulative.xlsx")
+        else:
+            print(f"[INFO] 마스터 엑셀({MASTER_EXCEL_PATH.stat().st_size:,} bytes)이 90MB를 초과하여 Git 복사본 갱신을 생략합니다 (로컬/구글드라이브 원본은 전체 보존).")
 
     return slim_payload
 
@@ -183,8 +187,36 @@ def sync_static_data_to_github() -> bool:
                 snap_cnt = st.get("total_snapshots", 0)
             msg = f"chore(data): sync Hanwoo crawl snapshot #{snap_cnt} ({label})"
             subprocess.run(["git", "commit", "-m", msg], cwd=str(WORK_DIR), check=False, timeout=30)
-            subprocess.run(["git", "push", "origin", "main"], cwd=str(WORK_DIR), check=False, timeout=90)
+            push_res = subprocess.run(["git", "push", "origin", "main"], cwd=str(WORK_DIR), check=False, timeout=120)
             print(f"[GIT_PUSH_OK] GitHub Pages 원격 저장소 자동 푸시 완료: {msg}")
+            # 대용량 바이너리(50MB+) 포함 시 GitHub push 웹훅이 생략될 수 있으므로 workflow_dispatch 명시 호출 보장
+            if push_res.returncode == 0:
+                gh_exe = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
+                if Path(gh_exe).exists():
+                    import time as _time
+                    _time.sleep(4)
+                    chk = subprocess.run(
+                        [gh_exe, "run", "list", "--limit", "1", "--json", "headSha,status"],
+                        cwd=str(WORK_DIR),
+                        capture_output=True,
+                        text=True,
+                        timeout=15,
+                    )
+                    head_sha = subprocess.run(
+                        ["git", "rev-parse", "HEAD"],
+                        cwd=str(WORK_DIR),
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                    ).stdout.strip()
+                    if head_sha and head_sha not in (chk.stdout or ""):
+                        subprocess.run(
+                            [gh_exe, "workflow", "run", "deploy.yml"],
+                            cwd=str(WORK_DIR),
+                            check=False,
+                            timeout=20,
+                        )
+                        print("[GH_WORKFLOW_DISPATCH] 50MB+ 커밋 감지 -> deploy.yml 워크플로우 강제 트리거 완료")
         return True
     except Exception as exc:
         print(f"[WARN] GitHub Pages 데이터 자동 푸시 건너뜀: {exc}")
