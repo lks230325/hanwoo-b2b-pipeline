@@ -1,12 +1,12 @@
 {
   "is_crawling": false,
   "current_label": null,
-  "last_completed_label": "2026-12-17 09시30분",
-  "last_completed_at": "2026-12-17 09:52:24",
+  "last_completed_label": "2026-12-17 16시30분",
+  "last_completed_at": "2026-12-17 17:05:06",
   "last_error": null,
   "schedule_rule": "평일(월~금) 오전 09:30 / 오후 16:30 자동 크롤링 (토·일 제외)",
-  "next_scheduled_run": "2026-12-17 (목) 16:30",
-  "total_snapshots": 47,
+  "next_scheduled_run": "2026-12-18 (금) 09:30",
+  "total_snapshots": 48,
   "github_pages_url": "https://lks230325.github.io/hanwoo-b2b-pipeline/",
   "fixed_https_url": "https://cqwq4y4auzplvuyk.l.tunwg.com",
   "gdrive_folder_url": "https://drive.google.com/drive/folders/1up8hQdRmuvEFaVjWWtDEjbaVbgCciFSe"
